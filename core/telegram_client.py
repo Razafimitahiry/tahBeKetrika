@@ -11,32 +11,62 @@ peer = "SmmKingdomTasksBot"
 api_id = 2040
 api_hash = "b18441a1ff607e10a989891a5462e627"
 
+
 def user():
     return shared.user_agent_generator()
 
+
+# ✅ Fonction sécurisée pour créer le client Telethon sans planter
+def safe_telegram_client(session_path, api_id, api_hash):
+    try:
+        # S'assurer que le dossier de sessions existe
+        session_dir = os.path.dirname(session_path)
+        if session_dir and not os.path.exists(session_dir):
+            os.makedirs(session_dir, exist_ok=True)
+
+        # Si le fichier de session existe mais est vide → on le supprime
+        if os.path.exists(session_path) and os.path.getsize(session_path) == 0:
+            print(f"[⚠] Session vide détectée, suppression et recréation...")
+            os.remove(session_path)
+
+        # Création normale du client
+        client = TelegramClient(session_path, api_id, api_hash,
+                                device_model="Redmi Note 8 Pro",
+                                app_version="5.1.7 x64",
+                                system_version="Android 11",
+                                lang_code="us",
+                                system_lang_code="en-US")
+        return client
+
+    except sqlite3.OperationalError as e:
+        print(f"[💥] Erreur SQLite détectée ({e}), suppression et recréation de la session...")
+        try:
+            if os.path.exists(session_path):
+                os.remove(session_path)
+        except:
+            pass
+        # Recréer une session propre
+        return TelegramClient(session_path, api_id, api_hash)
+    except Exception as e:
+        print(f"[❌] Erreur inattendue lors de la création du client : {e}")
+        sys.exit(1)
+
+
 def telegram(phone, return_data=False):
     global shared
-    client = TelegramClient(
-        f"{shared.SESSION_FOLDER}/{phone}",
-        api_id=api_id,
-        api_hash=api_hash,
-        device_model="Redmi Note 8 Pro",
-        app_version="5.1.7 x64",
-        system_version="Android 11",
-        lang_code="us",
-        system_lang_code="en-US",
-    )
-    # ensure sessions folder
-    if not os.path.exists(shared.SESSION_FOLDER):
-        os.makedirs(shared.SESSION_FOLDER)
+    session_path = f"{shared.SESSION_FOLDER}/{phone}"
+
+    client = safe_telegram_client(session_path, api_id, api_hash)
 
     shared.clien.append(client)
+
     try:
         client.connect()
     except sqlite3.OperationalError as e:
         if "database is locked" in str(e):
             print(f"{shared.R}La base de données de session est verrouillée.{shared.S}")
-            print(f"{shared.J}Cela peut se produire si le script a été mal arrêté. Essayez de supprimer le dossier 'sessions' et réessayez.{shared.S}")
+            print(f"{shared.J}Cela peut se produire si le script a été mal arrêté. "
+                  f"Essayez de supprimer le dossier 'sessions' et réessayez.{shared.S}")
             time.sleep(5)
             sys.exit(1)
         else:
@@ -88,10 +118,14 @@ def telegram(phone, return_data=False):
         print(f"[√] Compte : {me.first_name} {getattr(me, 'last_name', '')}")
         print("═════════════════════════════════════════")
 
+
 def _get_bot_history(client, limit=10):
     channel_entity = client.get_entity("@SmmKingdomTasksBot")
-    posts = client(GetHistoryRequest(peer=channel_entity, limit=limit, offset_date=None, offset_id=0, max_id=0, min_id=0, add_offset=0, hash=0))
+    posts = client(GetHistoryRequest(peer=channel_entity, limit=limit,
+                                     offset_date=None, offset_id=0, max_id=0, min_id=0,
+                                     add_offset=0, hash=0))
     return posts
+
 
 def managers():
     client = shared.clien[0]
@@ -113,6 +147,7 @@ def managers():
         else:
             continue
 
+
 def message():
     client = shared.clien[0]
     posts = _get_bot_history(client, limit=10)
@@ -131,6 +166,7 @@ def message():
         else:
             return message
 
+
 def coms1():
     client = shared.clien[0]
     posts = _get_bot_history(client, limit=10)
@@ -142,6 +178,7 @@ def coms1():
             return message
         else:
             continue
+
 
 def coms(user):
     client = shared.clien[0]
@@ -162,6 +199,7 @@ def coms(user):
             continue
         else:
             return message
+
 
 def insta():
     client = shared.clien[0]
@@ -193,5 +231,3 @@ def insta():
         else:
             continue
     return "Instagram"
-
-    
